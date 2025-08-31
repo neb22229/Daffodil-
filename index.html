@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>NovaDash — NovaDash — Phase 9 (Consolidated)</title>
+  <style>
+    html,body{margin:0;height:100%;background:#06080f;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e6f0ff}
+    canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair}
+    .nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;justify-content:center;align-items:center;
+      padding:10px 12px 18px;background:linear-gradient(180deg,rgba(6,8,15,0),rgba(6,8,15,.85));z-index:10;transition:transform .25s ease, opacity .25s ease;}
+    .nav.hide{transform:translateY(100%);opacity:0;pointer-events:none}
+    .btn{border:1px solid #294566;border-radius:10px;padding:10px 14px;background:rgba(24,34,52,.65);color:#dff0ff;font-weight:600;backdrop-filter: blur(6px);}
+    .btn:disabled{opacity:.5}
+    .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#182235;border:1px solid #294566;border-radius:10px;
+      padding:8px 12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;}
+    .toast.show{opacity:1}
+    .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,8,15,.92);z-index:20;text-align:center;padding:24px;}
+    .start h1{margin:0 0 10px 0;font-size:22px;letter-spacing:.5px}
+    .start p{margin:0;opacity:.8}
+    .badge{position:fixed;left:50%;top:20%;transform:translateX(-50%);padding:10px 14px;border:1px solid #6a9bd9;border-radius:10px;background:#132035;box-shadow:0 6px 40px rgba(46,115,255,.2);z-index:25;opacity:0;transition:opacity .25s}
+    .badge.show{opacity:1}
+    /* Modal base */
+    .modal{position:fixed;inset:0;background:rgba(6,8,15,.86);display:none;z-index:50;align-items:center;justify-content:center}
+    .modal.show{display:flex}
+    .panel{width:min(720px,94vw);max-height:88vh;overflow:auto;background:#0e1526;border:1px solid #2a4362;border-radius:12px;padding:14px 16px;box-shadow:0 8px 60px rgba(0,0,0,.5)}
+    .panel h2{margin:4px 0 12px;font-size:18px}
+    .close{float:right}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+    .seg{display:flex;border:1px solid #2a4362;border-radius:10px;overflow:hidden}
+    .seg button{background:#15223a;border:0;padding:8px 12px;color:#dff0ff}
+    .seg button.active{background:#1f3256}
+    .small{opacity:.8;font-size:12px}
+    /* Store grid */
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+    .card{border:1px solid #2a4362;border-radius:10px;padding:10px;background:#121a31;text-align:center}
+    .pill{display:inline-block;background:#1f3256;border:1px solid #2a4362;border-radius:999px;padding:2px 8px;font-size:12px;margin-top:6px}
+    .equip{margin-left:6px}
+    /* Leaderboard */
+    .lbrow{display:flex;justify-content:space-between;border-bottom:1px solid #1b2b47;padding:8px 0;font-size:14px}
+    /* End-screen overlay */
+    .overlay{position:fixed;inset:0;background:rgba(6,8,15,.92);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+    /* Top tutorial banner */
+    .topbanner{position:fixed;left:50%;top:8px;transform:translateX(-50%);background:#0f1a2e;border:1px solid #2a4362;border-radius:10px;padding:6px 10px;opacity:.95;z-index:15;transition:opacity .4s, transform .4s}
+    .topbanner.hide{opacity:0;transform:translateX(-50%) translateY(-8px)}
+  </style>
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#0a0f1e">
+
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="nav" id="nav">
+    <button class="btn" data-action="options">Options</button>
+    <button class="btn" data-action="store">Store</button>
+    <button class="btn" data-action="leaderboard">Leaderboard</button>
+  </div>
+  <div class="toast" id="toast">Coming soon</div>
+
+  <div class="start" id="start">
+    <h1>Drag or Tap to move</h1>
+    <p>(Tap to begin)</p>
+  </div>
+  <div id="badge" class="badge"></div>
+  <div id="tutorial" class="topbanner">Hint: Drag to move • Auto-fire • Grab power-ups</div>
+
+  <!-- Options Modal -->
+  <div id="modalOptions" class="modal">
+    <div class="panel">
+      <button class="btn close" data-close="#modalOptions">Close</button>
+      <h2>Options</h2>
+      <div class="row">
+        <div>
+          <div class="small">Movement</div>
+          <div class="seg" id="segMove">
+            <button data-val="tap">Tap</button>
+            <button data-val="drag">Drag</button>
+            <button data-val="both" class="active">Both</button>
+          </div>
+        </div>
+        <div>
+          <div class="small">Aim</div>
+          <div class="seg" id="segAim">
+            <button data-val="nearest" class="active">Nearest</button>
+            <button data-val="facing">Directional</button>
+          </div>
+        </div>
+        <div>
+          <div class="small">Audio</div>
+          <div class="seg" id="segAudio">
+            <button data-val="on" class="active">Sound On</button>
+            <button data-val="off">Mute</button>
+          </div>
+        </div>
+      </div>
+      <div class="row small">Settings save automatically and persist between runs.</div>
+    </div>
+  </div>
+
+  <!-- Store Modal -->
+  <div id="modalStore" class="modal">
+    <div class="panel">
+      <button class="btn close" data-close="#modalStore">Close</button>
+      <h2>Store <span id="storeCurrency" class="pill">¤ 0</span></h2>
+      <div class="row small">Buy cosmetics (permanent) and consumables. Your purchases persist.</div>
+      <div id="storeNote" class="small" style="margin-bottom:8px;opacity:.8">Cosmetics apply instantly; Sparks are consumables used on the end screen.</div>
+      <h3>Player Skins</h3><div id="gridSkins" class="grid"></div>
+      <h3>Bullet Trails</h3><div id="gridBullets" class="grid"></div>
+      <h3>Backgrounds</h3><div id="gridBG" class="grid"></div>
+      <h3>Score FX</h3><div id="gridFX" class="grid"></div>
+      <h3>Enemy Skins</h3><div id="gridEnemy" class="grid"></div>
+      <h3>Sparks of Life</h3><div class="grid" id="gridSparks"></div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="modalLB" class="modal">
+    <div class="panel">
+      <button class="btn close" data-close="#modalLB">Close</button>
+      <h2>Leaderboard (Local)</h2>
+      <div id="lbList"></div>
+      <div class="small" style="margin-top:10px;opacity:.7">Online leaderboard coming later.</div>
+    </div>
+  </div>
+
+<script>
+(()=>{
+  'use strict';
+
+  // ===== Canvas & DPI =====
+  const DPR = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha:false });
+  let W=1,H=1;
+  function resize(){
+    W = Math.max(320, Math.floor(window.innerWidth));
+    H = Math.max(320, Math.floor(window.innerHeight));
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener('resize', resize, {passive:true});
+  resize();
+
+  // ===== Helpers =====
+  const rand = (a,b)=>a+Math.random()*(b-a);
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  const TAU = Math.PI*2;
+  const now = ()=>performance.now();
+  const storageJSON = (k, v) => (v===undefined ? JSON.parse(localStorage.getItem(k)||'null') : localStorage.setItem(k, JSON.stringify(v)));
+  function fmtDate(ts){ const d = new Date(ts); return d.toLocaleDateString()+' '+d.toLocaleTimeString(); }
+
+  // ===== Persistent Settings =====
+  const defaultSettings = { movement:'both', aim:'nearest', muted:false };
+  const saved = storageJSON('zt_settings') || defaultSettings;
+  const settings = { ...defaultSettings, ...saved };
+  storageJSON('zt_settings', settings);
+
+  // ===== Inventory =====
+  const defaultInv = {
+    skins:{ owned:['default'], equipped:'default' },
+    bullets:{ owned:['default'], equipped:'default' },
+    backgrounds:{ owned:['default'], equipped:'default' },
+    fx:{ owned:['default'], equipped:'default' },
+    enemySkins:{ owned:['default'], equipped:'default' },
+    sparks: 0
+  };
+  const inv = {...defaultInv, ...(storageJSON('zt_inv') || {})};
+  storageJSON('zt_inv', inv);
+
+  // Cosmetic definitions
+  const SHOP = {
+    skins:[
+      {id:'default', name:'Classic', price:0, preview:'#e6f0ff'},
+      {id:'neon',    name:'Neon Mint', price:12, preview:'#66ffcc'},
+      {id:'gold',    name:'Gold', price:18, preview:'#ffd166'}
+    ],
+    bullets:[
+      {id:'default', name:'Default', price:0, preview:'#9ad0ff'},
+      {id:'plasma',  name:'Plasma', price:10, preview:'#a0fffb'}
+    ],
+    backgrounds:[
+      {id:'default', name:'Deep Space', price:0},
+      {id:'sunset',  name:'Sunset Nebula', price:14}
+    ],
+    fx:[
+      {id:'default', name:'Default', price:0},
+      {id:'bigpop',  name:'Big Pop', price:9}
+    ],
+    enemySkins:[
+      {id:'default', name:'Default', price:0},
+      {id:'outline', name:'Outline', price:11}
+    ],
+    sparks:[
+      {id:'spark', name:'Spark of Life', price:10, desc:'Consumable revive: full power + temp boost', qty:1}
+    ]
+  };
+
+  // ===== Game State =====
+  const savedBest = +localStorage.getItem('zt_best')||0;
+  const savedCur  = +localStorage.getItem('zt_cur')||0;
+  const savedMil  = storageJSON('zt_milestones') || {};
+  const savedRuns = storageJSON('zt_runs') || [];
+  const state = {
+    mode:'normal',
+    started:false, paused:false, time:0, dt:16.7, timescale:1,
+    score:0, multiplier:1, multiplierCap:3,
+    bestScore: savedBest, bestPaceShown:false,
+    wave:1, waveClearedAt:0, waveStartLives:3,
+    lives:3, maxLives:5,
+    invulnUntil:0,
+    combo:{ lastKillAt:0, count:0, window:900, decay:0 },
+    lastHit:{ type:'', color:'#ff8e8e' },
+    enemies:[], bullets:[], pops:[], parts:[], pickups:[], coins:[],
+    effects:{ magnetUntil:0, slowUntil:0, slowFactor:0.6, boostAllUntil:0,
+              tempHaste:0, tempSpread:0, tempShield:0 },
+    currency:{ run:0, account:savedCur },
+    milestones:[5000,10000,20000,50000,100000].map(v=>({score:v, claimed: !!savedMil[v]})),
+    bonus:{ until:0, lastSpawn:0, spawnEvery:350 },
+    revivesUsed:0,
+    overlay:null
+  };
+
+  const player = {
+    x: W/2, y:H/2, r:12,
+    speed: 0.22,
+    aimAngle: 0,
+    lastMoveDir: 0,
+    fireCooldown: 0,
+    baseFireDelay: 150, fireDelay: 150,
+    spreadStacks: 0, spreadCap: 3,
+    hasteStacks: 0, hasteCap: 3,
+    shields: 0, shieldCap: 3,
+    tapTarget: null
+  };
+
+  function recomputeStats(){
+    const totalSpread = clamp(player.spreadStacks + state.effects.tempSpread, 0, player.spreadCap);
+    player._computedShots = 1 + totalSpread;
+    const totalHaste = clamp(player.hasteStacks + state.effects.tempHaste, 0, player.hasteCap);
+    const hasteMult = 1 + totalHaste * 0.4;
+    player.fireDelay = Math.max(60, player.baseFireDelay / hasteMult);
+  }
+  recomputeStats();
+
+  // ===== Input =====
+  const pointer = {active:false, x:W/2, y:H/2, moved:false};
+  function setPointer(e){ const rect = canvas.getBoundingClientRect(); pointer.x = (e.clientX - rect.left); pointer.y = (e.clientY - rect.top); }
+  function beginInteraction(e){
+    if (!state.started){ startGame(); }
+    setPointer(e);
+    if (settings.movement !== 'drag'){ player.tapTarget = { x: pointer.x, y: pointer.y }; }
+    if (settings.movement !== 'tap'){ pointer.active = true; }
+  }
+  function moveInteraction(e){ setPointer(e); if (state.started) pointer.moved = true; if (settings.movement !== 'tap'){ pointer.active = true; } }
+  function endInteraction(){ pointer.active = false; if (settings.movement === 'drag'){ player.tapTarget = null; } }
+  canvas.addEventListener('pointerdown', beginInteraction);
+  canvas.addEventListener('pointermove', moveInteraction, {passive:true});
+  window.addEventListener('pointerup', endInteraction, {passive:true});
+
+  // Hide nav and tutorial on first movement
+  const nav = document.getElementById('nav'); const tutorial = document.getElementById('tutorial');
+  function hideNav(){ nav.classList.add('hide'); }
+  let navHid = false, tutHid = false;
+
+  // ===== Start Overlay =====
+  const startOverlay = document.getElementById('start');
+  startOverlay.addEventListener('pointerdown', ()=>{ startGame(); }, {once:true});
+  function startGame(){ state.started = true; startOverlay.remove(); }
+
+  // ===== Toasts & Badges =====
+  const toast = document.getElementById('toast');
+  function showToast(msg){ toast.textContent = msg; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'), 1000); }
+  const badge = document.getElementById('badge');
+  function showBadge(text){ badge.textContent = text; badge.classList.add('show'); setTimeout(()=>badge.classList.remove('show'), 1500); }
+
+  // ===== Modals
+  function openModal(sel){ document.querySelector(sel).classList.add('show'); state.paused = true; }
+  function closeModal(sel){ document.querySelector(sel).classList.remove('show'); state.paused = false; }
+  document.querySelectorAll('.close').forEach(btn=>btn.addEventListener('click', ()=>{ closeModal(btn.getAttribute('data-close')); }));
+  nav.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button'); if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === 'options'){ openModal('#modalOptions'); return; }
+    if (action === 'store'){ buildStore(); openModal('#modalStore'); return; }
+    if (action === 'leaderboard'){ rebuildLB(); openModal('#modalLB'); return; }
+  });
+
+  // ===== Options Segments =====
+  function bindSeg(id, key){
+    const seg = document.getElementById(id);
+    seg.querySelectorAll('button').forEach(b=>{
+      if (String(b.dataset.val) === String(settings[key])) b.classList.add('active');
+      b.addEventListener('click', ()=>{
+        seg.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        const val = b.dataset.val;
+        if (key==='muted'){ settings.muted = (val==='off'); } else settings[key] = val;
+        storageJSON('zt_settings', settings);
+        showToast('Saved');
+      });
+    });
+  }
+  bindSeg('segMove','movement');
+  bindSeg('segAim','aim');
+  (function bindAudio(){
+    const seg = document.getElementById('segAudio');
+    const val = settings.muted ? 'off' : 'on';
+    seg.querySelectorAll('button').forEach(b=>{
+      if (b.dataset.val === val) b.classList.add('active');
+      b.addEventListener('click', ()=>{
+        seg.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        settings.muted = (b.dataset.val === 'off'); storageJSON('zt_settings', settings);
+        showToast(settings.muted ? 'Muted' : 'Sound On');
+      });
+    });
+  })();
+
+  // ===== Enemies & Waves =====
+  function spawnWave(n){
+    for (let i=0;i<n;i++){
+      const type = (Math.random()<0.6)?'chaser':'tank';
+      const edge = Math.floor(Math.random()*4); let x=0,y=0;
+      if (edge===0){ x = -20; y = rand(0,H); }
+      if (edge===1){ x = W+20; y = rand(0,H); }
+      if (edge===2){ x = rand(0,W); y = -20; }
+      if (edge===3){ x = rand(0,W); y = H+20; }
+      state.enemies.push(makeEnemy(type,x,y));
+    }
+    state.waveStartLives = state.lives;
+  }
+  function makeEnemy(type,x,y){
+    if (type==='chaser'){ return { type, x,y, r:11, color:'#ff4764', hp: 2, maxhp:2, baseSpeed:0.11, reward: 40 }; }
+    else { return { type, x,y, r:16, color:'#47a4ff', hp: 5, maxhp:5, baseSpeed:0.056, reward: 80 }; }
+  }
+  function enemySpeed(e){ let s = e.baseSpeed; if (state.effects.slowUntil > state.time) s *= state.effects.slowFactor; return s; }
+  function enemyTick(e,dt){ const dx = player.x - e.x, dy = player.y - e.y; const d = Math.hypot(dx,dy) || 1; const spd = enemySpeed(e); e.x += (dx/d) * spd * dt; e.y += (dy/d) * spd * dt; }
+
+  // ===== Player & Shooting =====
+  function playerTick(dt){
+    let moved = false;
+    if (pointer.active && settings.movement !== 'tap'){
+      const dx = pointer.x - player.x, dy = pointer.y - player.y; const d = Math.hypot(dx,dy);
+      if (d>0.1){ const step = player.speed * dt, t = clamp(step/d, 0, 1); player.x += dx * t; player.y += dy * t; player.lastMoveDir = Math.atan2(dy,dx); moved = true; }
+    } else if (player.tapTarget && settings.movement !== 'drag'){
+      const dx = player.tapTarget.x - player.x, dy = player.tapTarget.y - player.y; const d = Math.hypot(dx,dy);
+      if (d>2){ const step = player.speed * dt, t = clamp(step/d, 0, 1); player.x += dx * t; player.y += dy * t; player.lastMoveDir = Math.atan2(dy,dx); moved = true; } else { player.tapTarget = null; }
+    }
+    if (moved && !navHid){ hideNav(); navHid = true; }
+    if (moved && !tutHid){ tutorial.classList.add('hide'); tutHid = true; }
+
+    if (settings.aim === 'nearest'){
+      let nearest = null, best=1e9;
+      for (const e of state.enemies){ const d = (e.x-player.x)**2 + (e.y-player.y)**2; if (d < best){ best = d; nearest = e; } }
+      if (nearest){ player.aimAngle = Math.atan2(nearest.y-player.y, nearest.x-player.x); }
+    } else {
+      if (moved){ player.aimAngle = player.lastMoveDir; }
+      else { const dx = (pointer.x||player.x) - player.x, dy = (pointer.y||player.y) - player.y; player.aimAngle = Math.atan2(dy,dx); }
+    }
+
+    player.fireCooldown -= dt;
+    const hasTarget = (settings.aim==='nearest') ? state.enemies.length>0 : true;
+    if (hasTarget && player.fireCooldown <= 0){
+      shoot(player.x, player.y, player.aimAngle);
+      player.fireCooldown = player.fireDelay;
+    }
+  }
+  function shoot(x,y,ang){
+    const speed = 0.6;
+    const shots = player._computedShots||1;
+    const spreadAngle = (shots>1)? (Math.PI/12) : 0;
+    const half = (shots-1)/2;
+    for (let i=0;i<shots;i++){
+      const offset = (i-half)*spreadAngle;
+      state.bullets.push({ x, y, r:3.5, dmg:1, vx: Math.cos(ang+offset)*speed, vy: Math.sin(ang+offset)*speed, life: 1600 });
+    }
+  }
+  function bulletTick(b,dt){ b.x += b.vx*dt; b.y += b.vy*dt; b.life -= dt; }
+
+  // ===== Popups, Particles, Coins =====
+  function addPopup(txt,x,y,color='#dff0ff',life=800,vy=-0.04){ state.pops.push({txt,x,y,color,life,vy}); }
+  function explode(x,y,color,count=16, ring=true){
+    for (let i=0;i<count;i++){
+      const ang = rand(0,TAU), spd = rand(.08,.32);
+      state.parts.push({ x, y, r: rand(1.5,3.5), color, life: rand(400,900), vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd });
+    }
+    if (ring){ for (let i=0;i<20;i++){ const ang = (i/20)*TAU; const spd = rand(.15,.25); state.parts.push({ x, y, r: 2, color, life: rand(200,500), vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd }); } }
+  }
+  function screenShake(intensity=6, ms=160){
+    const end = state.time + ms;
+    const loop = ()=>{
+      if (state.time < end){
+        const dx = rand(-intensity,intensity), dy = rand(-intensity,intensity);
+        ctx.setTransform(DPR,0,0,DPR,dx,dy);
+        requestAnimationFrame(loop);
+      } else {
+        ctx.setTransform(DPR,0,0,DPR,0,0);
+      }
+    };
+    requestAnimationFrame(loop);
+  }
+  function dropCoin(x,y,amount=1){ state.coins.push({ x,y,r:8, glyph:'¤', color:'#ffd665', amount, vx:rand(-0.06,0.06), vy:rand(-0.06,0.06), life:10000 }); }
+  function coinTick(c,dt){ c.x += c.vx*dt; c.y += c.vy*dt; c.life -= dt; const dx = player.x - c.x, dy = player.y - c.y; const d = Math.hypot(dx,dy)||1; const pull = clamp(1 - d/280, 0, 1) * 0.28; c.vx += (dx/d)*pull; c.vy += (dy/d)*pull; }
+  function collectCoin(c){ state.currency.run += c.amount; addPopup('+'+c.amount+' ¤', c.x, c.y-14, '#ffd665'); }
+
+  // ===== Pickups: tuned + shape-coded + aura =====
+  const PICKUP_INFO = {
+    hp:{ color:'#ff7f9a', base:60, bonus:220 },
+    magnet:{ color:'#ffd665', base:60, bonus:220 },
+    multiplier:{ color:'#9eff9e', base:90, bonus:260 },
+    spread:{ color:'#7de0ff', base:110, bonus:300 },
+    haste:{ color:'#a1ffbf', base:110, bonus:300 },
+    shield:{ color:'#9aa6ff', base:120, bonus:320 },
+    multibomb:{ color:'#ffa14d', base:120, bonus:320 },
+    boostall:{ color:'#9ad0ff', base:140, bonus:360 },
+    slows:{ color:'#c5aeff', base:100, bonus:280 },
+  };
+  const PICKUP_DRAW = {
+    hp: drawHeartPickup,
+    magnet: drawMagnetPickup,
+    multiplier: drawMultiplierPickup,
+    spread: drawSpreadPickup,
+    haste: drawHastePickup,
+    shield: drawShieldPickup,
+    multibomb: drawBombPickup,
+    boostall: drawBoostAllPickup,
+    slows: drawSnowPickup,
+  };
+  function dropPickup(x,y){
+    const roll = Math.random();
+    let type;
+    if (roll < 0.14) type = 'spread';
+    else if (roll < 0.28) type = 'haste';
+    else if (roll < 0.40) type = 'hp';
+    else if (roll < 0.50) type = 'magnet';
+    else if (roll < 0.62) type = 'multiplier';
+    else if (roll < 0.72) type = 'shield';
+    else if (roll < 0.82) type = 'multibomb';
+    else if (roll < 0.92) type = 'boostall';
+    else type = 'slows';
+    const info = PICKUP_INFO[type];
+    state.pickups.push({ type, x, y, r:12, color:info.color, life: 16000, vx: rand(-0.05,0.05), vy: rand(-0.05,0.05), pulse: Math.random()*1000 });
+  }
+  function pickupTick(p,dt){
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    if (p.x<p.r){ p.x=p.r; p.vx*=-1; } if (p.x>W-p.r){ p.x=W-p.r; p.vx*=-1; }
+    if (p.y<p.r){ p.y=p.r; p.vy*=-1; } if (p.y>H-p.r){ p.y=H-p.r; p.vy*=-1; }
+    if (state.effects.magnetUntil > state.time){
+      const dx = player.x - p.x, dy = player.y - p.y; const d = Math.hypot(dx,dy) || 1; const radius = 260;
+      if (d < radius){ const pull = (1 - d/radius) * 0.40; p.vx += (dx/d) * pull; p.vy += (dy/d) * pull; }
+    }
+    p.life -= dt; p.pulse += dt;
+  }
+  function atCap(type){
+    if (type==='spread') return player.spreadStacks >= player.spreadCap;
+    if (type==='haste')  return player.hasteStacks >= player.hasteCap;
+    if (type==='shield') return player.shields      >= player.shieldCap;
+    if (type==='hp')     return state.lives         >= state.maxLives;
+    return false;
+  }
+  function collectPickup(p){
+    const info = PICKUP_INFO[p.type]; let redundant = false;
+    switch(p.type){
+      case 'hp': { if (state.lives >= state.maxLives){ redundant = true; } else { state.lives = Math.min(state.maxLives, state.lives+1); } break; }
+      case 'magnet': { if (state.effects.magnetUntil > state.time){ redundant = true; } state.effects.magnetUntil = state.time + 5500; break; }
+      case 'multiplier': {
+        if (state.multiplierCap >= 6){ redundant = (state.multiplier >= state.multiplierCap); }
+        else { state.multiplierCap = Math.min(6, state.multiplierCap+1); }
+        if (state.multiplier < state.multiplierCap) state.multiplier++; else redundant = true; break;
+      }
+      case 'spread': { if (player.spreadStacks >= player.spreadCap){ redundant = true; } else { player.spreadStacks++; } recomputeStats(); break; }
+      case 'haste':  { if (player.hasteStacks >= player.hasteCap){  redundant = true; } else { player.hasteStacks++;  } recomputeStats(); break; }
+      case 'shield': { if (player.shields >= player.shieldCap){     redundant = true; } else { player.shields++;     } break; }
+      case 'multibomb': { triggerBombs(player.x, player.y, 6, 110, 3); break; }
+      case 'boostall': {
+        state.effects.boostAllUntil = state.time + 4200;
+        state.effects.tempSpread = Math.max(state.effects.tempSpread, 2);
+        state.effects.tempHaste  = Math.max(state.effects.tempHaste, 2);
+        state.effects.tempShield = Math.max(state.effects.tempShield, 1);
+        recomputeStats(); break;
+      }
+      case 'slows': { if (state.effects.slowUntil > state.time){ redundant = true; } state.effects.slowUntil = state.time + 4200; break; }
+    }
+    const points = (redundant ? info.bonus : info.base) * state.multiplier;
+    state.score += Math.floor(points);
+    if (redundant){ dropCoin(p.x, p.y, 1); addPopup('BONUS!', p.x, p.y-20, '#ffd665', 700, -0.05); }
+    addPopup('+'+Math.floor(points), p.x, p.y-6, '#8fffb0');
+  }
+  function triggerBombs(cx,cy,count, radius, dmg){
+    for (let i=0;i<count;i++){
+      const ang = (i/count)*TAU;
+      const bx = cx + Math.cos(ang)*radius, by = cy + Math.sin(ang)*radius;
+      explode(bx,by,'#ffa14d',24);
+      for (let k=state.enemies.length-1;k>=0;k--){
+        const e = state.enemies[k];
+        const d = Math.hypot(e.x-bx, e.y-by);
+        if (d < 60){ e.hp -= dmg; addPopup('BOOM', e.x, e.y-10, '#ffa14d', 500, -0.03); if (e.hp<=0){ onEnemyKilled(e); state.enemies.splice(k,1); } }
+      }
+    }
+  }
+
+  // ===== Collision & Combat =====
+  function circleHit(ax,ay,ar,bx,by,br){ const dx = ax-bx, dy = ay-by; return (dx*dx+dy*dy) <= (ar+br)*(ar+br); }
+
+  function onEnemyKilled(e){
+    if (Math.random() < 0.25) dropPickup(e.x,e.y);
+    const coinChance = (e.type==='chaser') ? 0.18 : 0.30;
+    if (Math.random() < coinChance) dropCoin(e.x,e.y, (e.type==='chaser')?1:2);
+
+    const t = state.time;
+    if (t - state.combo.lastKillAt <= state.combo.window){ state.combo.count++; } else { state.combo.count = 1; }
+    state.combo.lastKillAt = t;
+    state.combo.decay = 1;
+
+    let bonusTxt = '';
+    if (state.combo.count>=2){
+      const tier = inv.fx.equipped==='bigpop' ? ['','DOUBLE!','TRIPLE!','MULTI!','MEGA!','ULTRA!'] : ['','Double!','Triple!','Multi!','Mega!','Ultra!'];
+      addPopup(tier[Math.min(state.combo.count,5)], e.x, e.y-18, '#ffd665');
+      const bonus = 20 * (state.combo.count-1) * state.multiplier;
+      state.score += bonus; bonusTxt = ` +${Math.floor(bonus)}`;
+      screenShake(3+state.combo.count*0.6, 120);
+    }
+    const gain = e.reward * state.multiplier * (1 + (state.wave-1)*0.05);
+    state.score += gain;
+    addPopup('+'+Math.floor(gain)+bonusTxt, e.x, e.y, '#8fffb0');
+    explode(e.x, e.y, e.color, inv.fx.equipped==='bigpop'?28:18);
+    if (!state.bestPaceShown && state.score > state.bestScore){ state.bestPaceShown = true; showBadge('New High Score Pace!'); }
+  }
+
+  // ===== Player Damage & Feel =====
+  function onPlayerHit(enemyRef){
+    const t = state.time;
+    if (t < state.invulnUntil) return;
+    if (enemyRef){ state.lastHit.type = enemyRef.type; state.lastHit.color = enemyRef.color; }
+    if (player.shields > 0){ player.shields--; addPopup('SHIELD', player.x, player.y-22, '#9aa6ff'); state.invulnUntil = t + 400; return; }
+    if (state.effects.tempShield > 0){ state.effects.tempShield--; addPopup('SHIELD', player.x, player.y-22, '#9ad0ff'); state.invulnUntil = t + 400; return; }
+    state.lives--;
+    hitVignette(260, state.lastHit.color);
+    state.timescale = 0.2; setTimeout(()=>{ state.timescale = 1; }, 220);
+    state.invulnUntil = t + 1500;
+    addPopup('HIT!', player.x, player.y-20, '#ff8e8e');
+    if (state.lives < 0){ deathSequence(); }
+  }
+  let vignetteUntil = 0, vignetteColor = '#ffffff';
+  function hitVignette(ms, color){ vignetteUntil = Math.max(vignetteUntil, state.time + ms); vignetteColor = color || '#ffffff'; }
+  function deathSequence(){
+    state.timescale = 0.05;
+    explode(player.x, player.y, '#e6f0ff', 40, true);
+    explode(player.x, player.y, state.lastHit.color||'#ff8e8e', 50, true);
+    setTimeout(()=>{ state.timescale = 0.2; gameOverOverlay(true); }, 280);
+  }
+
+  // ===== End Screen + Revive Flow =====
+  function reviveCost(){ return 5 + state.revivesUsed * 3; }
+
+  function gameOverOverlay(fromDeath=false){
+    state.paused = true;
+    const d = document.createElement('div'); d.className='overlay'; state.overlay = d;
+    const isPB = state.score >= state.bestScore;
+    const reason = fromDeath ? `<div style="opacity:.85;margin:6px 0">Destroyed by <b style="color:${state.lastHit.color}">${(state.lastHit.type||'enemy').toUpperCase()}</b></div>` : '';
+    d.innerHTML = `
+      <div style="font-size:22px;margin-bottom:8px">${isPB?'New Personal Best!':'Run Over'}</div>
+      ${reason}
+      <div style="opacity:.9">Score: <b>${Math.floor(state.score)}</b> <span style="opacity:.7">(Best: ${Math.floor(state.bestScore)})</span></div>
+      <div style="opacity:.9;margin-top:6px">Currency this run: <b>¤ ${state.currency.run}</b></div>
+      <div style="opacity:.7">Total currency: <b id="curTotal">¤ ${state.currency.account}</b></div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button id="btnRestart" class="btn">Restart</button>
+        <button id="btnRevive" class="btn">Pay for Revive (¤ ${reviveCost()})</button>
+        <button id="btnSpark" class="btn"${inv.sparks<=0?' disabled':''}>Use Spark (${inv.sparks})</button>
+        <button id="btnLB" class="btn">Leaderboard</button>
+        <button id="btnStore" class="btn">Store</button>
+        <button id="btnOpt" class="btn">Options</button>
+      </div>
+    `;
+    document.body.appendChild(d);
+
+    d.querySelector('#btnRestart').addEventListener('click', finalizeAndRestart);
+    d.querySelector('#btnLB').addEventListener('click', ()=>{ rebuildLB(); openModal('#modalLB'); });
+    d.querySelector('#btnStore').addEventListener('click', ()=>{ buildStore(); openModal('#modalStore'); });
+    d.querySelector('#btnOpt').addEventListener('click', ()=>{ openModal('#modalOptions'); });
+
+    d.querySelector('#btnRevive').addEventListener('click', ()=>{
+      const cost = reviveCost();
+      if (state.currency.account < cost){ showToast('Not enough currency'); return; }
+      state.currency.account -= cost; localStorage.setItem('zt_cur', String(state.currency.account));
+      d.querySelector('#curTotal').textContent = '¤ '+state.currency.account;
+      state.revivesUsed++;
+      reviveBasic();
+    });
+    d.querySelector('#btnSpark').addEventListener('click', ()=>{
+      if (inv.sparks<=0){ showToast('No Sparks'); return; }
+      inv.sparks--; storageJSON('zt_inv', inv);
+      buildStore();
+      reviveWithSpark();
+      const b = d.querySelector('#btnSpark'); b.textContent = `Use Spark (${inv.sparks})`; if (inv.sparks<=0) b.setAttribute('disabled',''); else b.removeAttribute('disabled');
+    });
+  }
+
+  function reviveBasic(){
+    if (state.overlay){ document.body.removeChild(state.overlay); state.overlay=null; }
+    state.paused = false; state.timescale = 1;
+    state.lives = 1; player.x = W/2; player.y = H/2; player.tapTarget = null;
+    state.invulnUntil = state.time + 1500;
+    showBadge('Revived!');
+  }
+  function reviveWithSpark(){
+    if (state.overlay){ document.body.removeChild(state.overlay); state.overlay=null; }
+    state.paused = false; state.timescale = 1;
+    state.lives = 1; player.x = W/2; player.y = H/2; player.tapTarget = null;
+    player.spreadStacks = player.spreadCap; player.hasteStacks = player.hasteCap; player.shields = player.shieldCap;
+    state.effects.boostAllUntil = state.time + 4000; state.effects.tempSpread=2; state.effects.tempHaste=2; state.effects.tempShield=1;
+    recomputeStats();
+    state.invulnUntil = state.time + 1500;
+    showBadge('Spark Revive! Full Power');
+  }
+  function finalizeAndRestart(){
+    if (state.score > state.bestScore){ state.bestScore = Math.floor(state.score); localStorage.setItem('zt_best', String(state.bestScore)); }
+    state.currency.account += state.currency.run; localStorage.setItem('zt_cur', String(state.currency.account));
+    const runs = storageJSON('zt_runs') || []; runs.push({score: Math.floor(state.score), ts: Date.now()}); runs.sort((a,b)=>b.score-a.score); storageJSON('zt_runs', runs.slice(0,10));
+    if (state.overlay){ document.body.removeChild(state.overlay); state.overlay=null; }
+    restart();
+  }
+
+  function restart(){
+    const map = {}; state.milestones.forEach(m=>map[m.score] = !!m.claimed); storageJSON('zt_milestones', map);
+    state.started = true; state.paused = false; state.time = 0; state.dt = 16.7; state.timescale = 1;
+    state.score = 0; state.wave = 1; state.waveClearedAt = 0; state.lives = 3; state.invulnUntil = state.time + 1200;
+    state.multiplier = 1; state.multiplierCap = 3; state.bestPaceShown=false; state.revivesUsed=0;
+    state.combo.lastKillAt = 0; state.combo.count = 0; state.combo.decay=0;
+    state.enemies.length = 0; state.bullets.length = 0; state.pops.length = 0; state.parts.length = 0; state.pickups.length = 0; state.coins.length = 0;
+    state.effects.magnetUntil = 0; state.effects.slowUntil = 0; state.effects.boostAllUntil = 0; state.effects.tempHaste=0; state.effects.tempSpread=0; state.effects.tempShield=0;
+    player.x = W/2; player.y = H/2; player.tapTarget = null;
+    player.spreadStacks = 0; player.hasteStacks = 0; player.shields = 0; recomputeStats();
+    state.mode = 'normal'; tutHid = false; tutorial.classList.remove('hide');
+  }
+
+  // ===== Milestones & No-Death Bonus =====
+  function checkMilestones(){
+    for (const m of state.milestones){
+      if (!m.claimed && state.score >= m.score){
+        m.claimed = true;
+        const grant = Math.floor(m.score/1000);
+        state.currency.run += grant;
+        addPopup(`Reward ¤ +${grant}`, W/2, H*0.3, '#ffd665');
+        showBadge(`Reward Unlocked: ${m.score.toLocaleString()}!`);
+      }
+    }
+  }
+  function grantNoDeathBonus(){
+    if (state.lives === state.waveStartLives){
+      const pts = Math.floor(150 * state.multiplier);
+      state.score += pts;
+      state.currency.run += 1;
+      addPopup(`No-Death Bonus +${pts}`, W/2, 60, '#8fffb0');
+      addPopup(`¤ +1`, W/2, 78, '#ffd665');
+    }
+  }
+
+  // ===== Bonus Stage =====
+  function startBonusStage(){ state.mode = 'bonus'; state.bonus.until = state.time + 20000; state.bonus.lastSpawn = 0; showBadge('Bonus Stage! Collect ¤'); }
+  function bonusTick(dt){
+    if (state.time >= state.bonus.until){
+      state.mode = 'normal'; state.wave++; spawnWave(Math.min(5 + Math.floor(state.wave*1.2), 28)); return;
+    }
+    if (state.time - state.bonus.lastSpawn >= state.bonus.spawnEvery){
+      state.bonus.lastSpawn = state.time;
+      for (let i=0;i<6;i++){ dropCoin(rand(20,W-20), rand(20,H-20), 1); }
+      if (Math.random()<0.25) state.effects.magnetUntil = Math.max(state.effects.magnetUntil, state.time + 2000);
+    }
+  }
+
+  // ===== Wave Flow =====
+  let nextSpawnIn = 0, pendingNewWave = false;
+  function waveLogic(dt){
+    if (state.mode === 'bonus'){ bonusTick(dt); return; }
+    if (state.enemies.length === 0 && nextSpawnIn <= 0 && !pendingNewWave){
+      const count = Math.min(5 + Math.floor(state.wave*1.2), 28);
+      spawnWave(count); nextSpawnIn = 500; pendingNewWave = true;
+    } else { nextSpawnIn -= dt; }
+    if (pendingNewWave && state.enemies.length === 0){
+      state.waveClearedAt = state.time; grantNoDeathBonus(); state.wave++;
+      if (state.wave % 10 === 0){ startBonusStage(); } else { pendingNewWave = false; }
+    }
+  }
+
+  // ===== Main Loop =====
+  let last = now();
+  function frame(){
+    requestAnimationFrame(frame);
+    const t = now();
+    let dt = t - last; last = t;
+    dt = clamp(dt, 8, 40); dt *= state.timescale;
+    if (state.paused || !state.started){ draw(); return; }
+    state.dt = dt; state.time += dt;
+
+    const since = state.time - state.combo.lastKillAt;
+    state.combo.decay = clamp(1 - since/state.combo.window, 0, 1);
+    if (state.effects.boostAllUntil <= state.time && (state.effects.tempHaste>0 || state.effects.tempSpread>0 || state.effects.tempShield>0)){
+      state.effects.tempHaste = 0; state.effects.tempSpread = 0; state.effects.tempShield = 0; recomputeStats();
+    }
+
+    waveLogic(dt);
+    playerTick(dt);
+
+    for (let i=state.bullets.length-1;i>=0;i--){
+      const b = state.bullets[i];
+      bulletTick(b,dt);
+      if (b.life<=0 || b.x<-20 || b.x>W+20 || b.y<-20 || b.y>H+20) state.bullets.splice(i,1);
+    }
+
+    for (let i=state.enemies.length-1;i>=0;i--){
+      const e = state.enemies[i];
+      enemyTick(e,dt);
+      for (let j=state.bullets.length-1;j>=0;j--){
+        const b = state.bullets[j];
+        if (circleHit(e.x,e.y,e.r, b.x,b.y,b.r)){
+          e.hp -= b.dmg; state.bullets.splice(j,1);
+          addPopup('•', e.x+rand(-2,2), e.y+rand(-14,-10), '#a8d3ff', 200, -0.02);
+          if (e.hp<=0){ onEnemyKilled(e); state.enemies.splice(i,1); break; }
+        }
+      }
+      if (circleHit(e.x,e.y,e.r, player.x,player.y, player.r)){ onPlayerHit(e); }
+    }
+
+    for (let i=state.pickups.length-1;i>=0;i--){
+      const p = state.pickups[i];
+      pickupTick(p,dt);
+      if (p.life<=0){ state.pickups.splice(i,1); continue; }
+      if (circleHit(p.x,p.y,p.r, player.x,player.y, player.r)){ collectPickup(p); state.pickups.splice(i,1); }
+    }
+
+    for (let i=state.coins.length-1;i>=0;i--){
+      const c = state.coins[i];
+      coinTick(c,dt);
+      if (c.life<=0){ state.coins.splice(i,1); continue; }
+      if (circleHit(c.x,c.y,c.r, player.x,player.y, player.r)){ collectCoin(c); state.coins.splice(i,1); }
+    }
+
+    for (let i=state.pops.length-1;i>=0;i--){
+      const p = state.pops[i];
+      p.life -= dt; p.y += p.vy*dt;
+      if (p.life<=0) state.pops.splice(i,1);
+    }
+    for (let i=state.parts.length-1;i>=0;i--){
+      const p = state.parts[i];
+      p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vx *= (1-0.001*dt); p.vy *= (1-0.001*dt);
+      if (p.life<=0) state.parts.splice(i,1);
+    }
+
+    checkMilestones();
+    draw();
+  }
+  requestAnimationFrame(frame);
+
+  // ===== Drawing =====
+  function playerColor(){
+    if (inv.skins.equipped==='neon') return '#66ffcc';
+    if (inv.skins.equipped==='gold') return '#ffd166';
+    return '#e6f0ff';
+  }
+  function bulletColor(){
+    if (inv.bullets.equipped==='plasma') return '#a0fffb';
+    return '#9ad0ff';
+  }
+  function bgGradient(){
+    if (inv.backgrounds.equipped==='sunset'){
+      const g = ctx.createRadialGradient(W*0.5,H*0.5, Math.min(W,H)*0.2, W*0.5,H*0.5, Math.max(W,H)*0.9);
+      g.addColorStop(0,'#33124a'); g.addColorStop(1,'#0b0f1a'); return g;
+    } else {
+      const g = ctx.createRadialGradient(W*0.5,H*0.5, Math.min(W,H)*0.15, W*0.5,H*0.5, Math.max(W,H)*0.9);
+      g.addColorStop(0,'#0a0f1e'); g.addColorStop(1,'#06080f'); return g;
+    }
+  }
+  function drawBG(){
+    ctx.fillStyle = bgGradient(); ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 0.25;
+    for(let i=0;i<30;i++){
+      const x = (i*73 % W), y = (i*127 % H);
+      ctx.fillStyle = (i%3===0)?'#5daaff':'#9ad0ff';
+      ctx.fillRect((x+state.time*.02*i)%W, y, 1,1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawVignette(){
+    const t = state.time;
+    if (t < vignetteUntil){
+      const a = clamp((vignetteUntil - t)/260, 0, 1);
+      const grd = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.2, W/2, H/2, Math.max(W,H)*0.7);
+      grd.addColorStop(0, 'rgba(0,0,0,0)');
+      function hexToRgb(hex){ const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex||'#ffffff'); return m?{r:parseInt(m[1],16),g:parseInt(m[2],16),b:parseInt(m[3],16)}:{r:255,g:255,b:255}; }
+      const rgb = hexToRgb(vignetteColor||'#ffffff');
+      grd.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.28*a})`);
+      ctx.fillStyle = grd; ctx.fillRect(0,0,W,H);
+    }
+    if (t < state.invulnUntil){
+      const p = clamp((state.invulnUntil - t)/1500, 0, 1);
+      ctx.strokeStyle = `rgba(130,200,255,${0.5*p})`; ctx.lineWidth = 6;
+      ctx.strokeRect(6,6, W-12, H-12);
+    }
+  }
+
+  function draw(){
+    drawBG();
+
+    // Magnet aura
+    if (state.effects.magnetUntil > state.time){
+      const left = clamp((state.effects.magnetUntil - state.time)/2000, 0, 1);
+      const radius = 260 * (0.8 + 0.2*Math.sin(state.time*0.01));
+      ctx.beginPath(); ctx.arc(player.x, player.y, radius, 0, TAU);
+      ctx.strokeStyle = `rgba(255,214,101,${0.18*left})`; ctx.lineWidth = 2; ctx.setLineDash([8,8]); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // particles
+    for (const p of state.parts){
+      ctx.globalAlpha = clamp(p.life/900, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,TAU); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+
+    // enemies
+    for (const e of state.enemies){
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,TAU); ctx.fill();
+      ctx.strokeStyle = inv.enemySkins.equipped==='outline' ? '#e6f0ff' : '#0e1828';
+      ctx.lineWidth = inv.enemySkins.equipped==='outline' ? 2.5 : 4;
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.r+2,0,TAU); ctx.stroke();
+      ctx.strokeStyle = '#b7d7ff'; ctx.lineWidth = 3;
+      const pct = clamp(e.hp/e.maxhp,0,1);
+      ctx.beginPath(); ctx.arc(e.x,e.y,e.r+2,-Math.PI/2, -Math.PI/2 + pct*TAU); ctx.stroke();
+    }
+
+    // player
+    const invuln = state.time < state.invulnUntil;
+    ctx.save();
+    if (invuln){ ctx.globalAlpha = 0.6; }
+    ctx.fillStyle = playerColor();
+    ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,TAU); ctx.fill();
+    ctx.strokeStyle = '#9ad0ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(player.x,player.y);
+    ctx.lineTo(player.x + Math.cos(player.aimAngle)*20, player.y + Math.sin(player.aimAngle)*20);
+    ctx.stroke();
+    if (invuln || player.shields>0 || state.effects.tempShield>0){
+      ctx.setLineDash([6,6]); ctx.strokeStyle = (player.shields>0) ? '#9aa6ff' : '#7df0ff';
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(player.x,player.y,player.r+8,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // bullets
+    ctx.fillStyle = bulletColor();
+    for (const b of state.bullets){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,TAU); ctx.fill(); }
+
+    // pickups
+    for (const p of state.pickups){
+      const info = PICKUP_INFO[p.type];
+      const cap = atCap(p.type);
+      const a = clamp(p.life/16000, 0.25, 1);
+      ctx.save(); ctx.globalAlpha = a;
+      const scale = 1 + 0.06*Math.sin(p.pulse*0.01);
+      ctx.translate(p.x, p.y); ctx.scale(scale, scale);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(0, 2.5, p.r*0.9, 0, TAU); ctx.fill();
+      ctx.fillStyle = info.color; ctx.beginPath(); ctx.arc(0,0,p.r,0,TAU); ctx.fill();
+      ctx.save(); PICKUP_DRAW[p.type](ctx, p.r, cap); ctx.restore();
+      if (cap){
+        const glow = 0.35 + 0.25*(Math.sin(p.pulse*0.02)*0.5+0.5);
+        ctx.strokeStyle = `rgba(255,214,101,${glow})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0,0,p.r+3,0,TAU); ctx.stroke();
+        ctx.fillStyle = '#ffd665'; ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('¤', 0, -p.r-10);
+      }
+      ctx.restore();
+    }
+
+    // coins
+    for (const c of state.coins){
+      const a = clamp(c.life/10000, 0.3, 1);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(c.x,c.y,c.r,0,TAU); ctx.fill();
+      ctx.fillStyle = '#0b1322'; ctx.font = 'bold 12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(c.glyph, c.x, c.y+0.5);
+      ctx.globalAlpha = 1;
+    }
+
+    // pops
+    for (const p of state.pops){
+      const a = clamp(p.life/800, 0, 1);
+      ctx.globalAlpha = a; ctx.fillStyle = p.color;
+      ctx.font = inv.fx.equipped==='bigpop' ? 'bold 20px system-ui' : 'bold 16px system-ui';
+      ctx.textAlign = 'center'; ctx.fillText(p.txt, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
+
+    drawHUD();
+    drawComboMeter();
+    drawVignette();
+  }
+
+  // Distinct pickup inner shapes
+  function drawHeartPickup(ctx, r){ ctx.fillStyle='#2b0f18'; ctx.beginPath(); const s=r*0.6; ctx.moveTo(0,-s*0.1); ctx.bezierCurveTo(s*0.8,-s*0.9, s*1.1, s*0.4, 0, s); ctx.bezierCurveTo(-s*1.1, s*0.4, -s*0.8,-s*0.9, 0,-s*0.1); ctx.fill(); }
+  function drawMagnetPickup(ctx, r, cap){ ctx.strokeStyle='#2d2308'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,r*0.55, -Math.PI*0.15, Math.PI*0.15); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-r*0.55,0); ctx.lineTo(-r*0.25,0); ctx.moveTo(r*0.55,0); ctx.lineTo(r*0.25,0); ctx.stroke(); if(cap){ ctx.fillStyle='rgba(255,214,101,.35)'; ctx.beginPath(); ctx.arc(0,0,r*0.8,0,TAU); ctx.fill(); }}
+  function drawMultiplierPickup(ctx, r){ ctx.fillStyle='#0f2b0f'; ctx.font='bold '+Math.floor(r)+'px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('x+', 0, 1); }
+  function drawSpreadPickup(ctx, r){ ctx.fillStyle='#0c2430'; for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.arc(i*r*0.35, 0, r*0.18, 0, TAU); ctx.fill(); } }
+  function drawHastePickup(ctx, r){ ctx.fillStyle='#0f2b19'; ctx.beginPath(); ctx.moveTo(-r*0.6,0); ctx.lineTo(0,-r*0.5); ctx.lineTo(0,r*0.5); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(r*0.6,-r*0.4); ctx.lineTo(r*0.6,r*0.4); ctx.closePath(); ctx.fill(); }
+  function drawShieldPickup(ctx, r){ ctx.fillStyle='#0f1530'; ctx.beginPath(); ctx.moveTo(0,-r*0.6); ctx.lineTo(r*0.6,-r*0.2); ctx.lineTo(r*0.45,r*0.6); ctx.lineTo(-r*0.45,r*0.6); ctx.lineTo(-r*0.6,-r*0.2); ctx.closePath(); ctx.fill(); }
+  function drawBombPickup(ctx, r){ ctx.fillStyle='#331a04'; ctx.beginPath(); for(let i=0;i<8;i++){ const ang = (i/8)*TAU; ctx.moveTo(0,0); ctx.lineTo(Math.cos(ang)*r*0.7, Math.sin(ang)*r*0.7); } ctx.fill(); }
+  function drawBoostAllPickup(ctx, r){ ctx.fillStyle='#0d2134'; ctx.beginPath(); ctx.moveTo(0,-r*0.7); ctx.lineTo(r*0.6,r*0.6); ctx.lineTo(-r*0.6,r*0.6); ctx.closePath(); ctx.fill(); }
+  function drawSnowPickup(ctx, r){ ctx.strokeStyle='#1b1233'; ctx.lineWidth=2; for(let i=0;i<6;i++){ const ang = (i/6)*TAU; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(ang)*r*0.6, Math.sin(ang)*r*0.6); ctx.stroke(); } }
+
+  function drawHUD(){
+    ctx.font = '14px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillStyle = '#ffd0d0'; ctx.fillText('❤ x'+ clamp(state.lives,0,99)+'  ', 12, 10);
+    ctx.fillStyle = '#9eff9e'; ctx.fillText('x'+state.multiplier, 12, 28);
+    ctx.fillStyle = '#ffd665'; ctx.fillText('¤ '+state.currency.run, 12, 46);
+
+    ctx.textAlign='center'; ctx.fillStyle = '#dff0ff'; ctx.font = 'bold 20px system-ui';
+    if (state.effects.boostAllUntil > state.time){ const pulse = (Math.sin(state.time*0.02)*0.5+0.5)*0.5 + 0.5; ctx.shadowColor = 'rgba(255,180,80,'+pulse.toFixed(2)+')'; ctx.shadowBlur = 18; } else { ctx.shadowBlur = 0; }
+    ctx.fillText('Score  ' + Math.floor(state.score), W/2, 10); ctx.shadowBlur = 0;
+
+    ctx.textAlign='right'; ctx.fillStyle = '#a8c6ff'; ctx.font = '14px system-ui';
+    ctx.fillText('Wave '+state.wave + (state.mode==='bonus'?'  (Bonus)':''), W-12, 10);
+    ctx.fillText((state.time/1000).toFixed(1)+'s', W-12, 28);
+
+    // Effects / stacks HUD (bottom-left) with MAX tags
+    let y = H-24; ctx.textAlign='left'; ctx.font='12px system-ui';
+    const spreadTotal = player.spreadStacks + state.effects.tempSpread;
+    const hasteTotal  = player.hasteStacks + state.effects.tempHaste;
+    const shieldTotal = player.shields + state.effects.tempShield;
+    if (spreadTotal>0){ ctx.fillStyle='#7de0ff'; ctx.fillText(`SPREAD x${spreadTotal}${player.spreadStacks>=player.spreadCap?' (MAX)':''}`, 12, y); y-=18; }
+    if (hasteTotal>0){  ctx.fillStyle='#a1ffbf'; ctx.fillText(`HASTE x${hasteTotal}${player.hasteStacks>=player.hasteCap?' (MAX)':''}`, 12, y); y-=18; }
+    if (shieldTotal>0){ ctx.fillStyle='#9aa6ff'; ctx.fillText(`SHIELD x${shieldTotal}${player.shields>=player.shieldCap?' (MAX)':''}`, 12, y); y-=18; }
+    if (state.effects.magnetUntil > state.time){ ctx.fillStyle='#ffd665'; ctx.fillText('MAGNET', 12, y); y-=18; }
+    if (state.effects.slowUntil > state.time){ ctx.fillStyle='#c5aeff'; ctx.fillText('WORLD SLOW', 12, y); y-=18; }
+    if (state.effects.boostAllUntil > state.time){ ctx.fillStyle='#9ad0ff'; ctx.fillText('BOOST ALL', 12, y); y-=18; }
+
+    ctx.textAlign='right'; ctx.fillStyle='#6ea1ff'; ctx.font='12px system-ui';
+    ctx.fillText(`Move: ${settings.movement}   Aim: ${settings.aim}   ${settings.muted?'(Muted)':''}`, W-10, H-14);
+  }
+  function drawComboMeter(){
+    const x = W/2, y = 36;
+    const width = Math.min(240, W*0.6);
+    const h = 10;
+    const p = state.combo.decay;
+    ctx.fillStyle = 'rgba(20,35,60,0.7)'; ctx.fillRect(x - width/2, y, width, h);
+    ctx.fillStyle = '#ffd665'; ctx.fillRect(x - width/2, y, width*p, h);
+    if (state.combo.count >= 2){ ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.fillStyle='#ffd665'; ctx.fillText(`Combo x${state.combo.count}`, x, y - 2); }
+  }
+
+  // ===== Store building =====
+  function cardHTML(item, owned, equipped, equipHandler, buyHandler){
+    const showPreview = item.preview ? `<div style="width:100%;height:56px;background:${item.preview};border-radius:8px;margin-bottom:6px"></div>` : '';
+    const ownedTxt = owned ? 'Owned' : `¤ ${item.price}`;
+    const equipBtn = owned ? `<button class="btn equip" data-equip="${item.id}" ${equipped?'disabled':''}>${equipped?'Equipped':'Equip'}</button>` : '';
+    const buyBtn = owned ? '' : `<button class="btn" data-buy="${item.id}">Buy</button>`;
+    return `<div class="card" data-id="${item.id}"><div><b>${item.name}</b></div>${showPreview}<div class="small">${ownedTxt}</div>${equipBtn} ${buyBtn}</div>`;
+  }
+  function buildStore(){
+    document.getElementById('storeCurrency').textContent = '¤ '+state.currency.account + '  |  Sparks: '+inv.sparks;
+    const gSkins = document.getElementById('gridSkins');
+    gSkins.innerHTML = SHOP.skins.map(item=>cardHTML(item, inv.skins.owned.includes(item.id), inv.skins.equipped===item.id)).join('');
+    gSkins.querySelectorAll('[data-equip]').forEach(btn=>btn.addEventListener('click', ()=>{ inv.skins.equipped = btn.dataset.equip; storageJSON('zt_inv', inv); buildStore(); }));
+    gSkins.querySelectorAll('[data-buy]').forEach(btn=>btn.addEventListener('click', ()=>buy('skins', btn.dataset.buy)));
+    const gBul = document.getElementById('gridBullets');
+    gBul.innerHTML = SHOP.bullets.map(item=>cardHTML(item, inv.bullets.owned.includes(item.id), inv.bullets.equipped===item.id)).join('');
+    gBul.querySelectorAll('[data-equip]').forEach(btn=>btn.addEventListener('click', ()=>{ inv.bullets.equipped = btn.dataset.equip; storageJSON('zt_inv', inv); buildStore(); }));
+    gBul.querySelectorAll('[data-buy]').forEach(btn=>btn.addEventListener('click', ()=>buy('bullets', btn.dataset.buy)));
+    const gBG = document.getElementById('gridBG');
+    gBG.innerHTML = SHOP.backgrounds.map(item=>cardHTML(item, inv.backgrounds.owned.includes(item.id), inv.backgrounds.equipped===item.id)).join('');
+    gBG.querySelectorAll('[data-equip]').forEach(btn=>btn.addEventListener('click', ()=>{ inv.backgrounds.equipped = btn.dataset.equip; storageJSON('zt_inv', inv); buildStore(); }));
+    gBG.querySelectorAll('[data-buy]').forEach(btn=>btn.addEventListener('click', ()=>buy('backgrounds', btn.dataset.buy)));
+    const gFX = document.getElementById('gridFX');
+    gFX.innerHTML = SHOP.fx.map(item=>cardHTML(item, inv.fx.owned.includes(item.id), inv.fx.equipped===item.id)).join('');
+    gFX.querySelectorAll('[data-equip]').forEach(btn=>btn.addEventListener('click', ()=>{ inv.fx.equipped = btn.dataset.equip; storageJSON('zt_inv', inv); buildStore(); }));
+    gFX.querySelectorAll('[data-buy]').forEach(btn=>btn.addEventListener('click', ()=>buy('fx', btn.dataset.buy)));
+    const gEnemy = document.getElementById('gridEnemy');
+    gEnemy.innerHTML = SHOP.enemySkins.map(item=>cardHTML(item, inv.enemySkins.owned.includes(item.id), inv.enemySkins.equipped===item.id)).join('');
+    gEnemy.querySelectorAll('[data-equip]').forEach(btn=>btn.addEventListener('click', ()=>{ inv.enemySkins.equipped = btn.dataset.equip; storageJSON('zt_inv', inv); buildStore(); }));
+    gEnemy.querySelectorAll('[data-buy]').forEach(btn=>btn.addEventListener('click', ()=>buy('enemySkins', btn.dataset.buy)));
+    const gSparks = document.getElementById('gridSparks');
+    gSparks.innerHTML = SHOP.sparks.map(item=>`<div class="card" data-id="${item.id}"><div><b>${item.name}</b></div><div class="small">${item.desc||''}</div><div class="pill">¤ ${item.price}</div><div style="margin-top:8px"><button class="btn" data-buyspark="${item.id}">Buy</button> <span class="small">Owned: ${inv.sparks}</span></div></div>`).join('');
+    gSparks.querySelectorAll('[data-buyspark]').forEach(btn=>btn.addEventListener('click', ()=>buySpark()));
+  }
+  function buy(group, id){
+    const item = SHOP[group].find(x=>x.id===id);
+    if (!item) return;
+    if (state.currency.account < item.price){ showToast('Not enough currency'); return; }
+    state.currency.account -= item.price; localStorage.setItem('zt_cur', String(state.currency.account));
+    inv[group].owned.push(id); inv[group].owned = Array.from(new Set(inv[group].owned));
+    inv[group].equipped = id;
+    storageJSON('zt_inv', inv);
+    buildStore();
+    showToast('Purchased!');
+  }
+  function buySpark(){
+    const item = SHOP.sparks[0];
+    if (state.currency.account < item.price){ showToast('Not enough currency'); return; }
+    state.currency.account -= item.price; localStorage.setItem('zt_cur', String(state.currency.account));
+    inv.sparks += item.qty;
+    storageJSON('zt_inv', inv);
+    buildStore();
+    showToast('Spark acquired!');
+  }
+
+  // ===== Leaderboard (Local) =====
+  function rebuildLB(){
+    const list = storageJSON('zt_runs') || [];
+    const wrap = document.getElementById('lbList');
+    if (!list.length){ wrap.innerHTML = '<div class="small">No runs yet. Finish a run to record a score.</div>'; return; }
+    wrap.innerHTML = list.map((r,i)=>`<div class="lbrow"><div>#${i+1}</div><div><b>${r.score}</b></div><div class="small">${fmtDate(r.ts)}</div></div>`).join('');
+  }
+
+  // ===== Bootstrap =====
+  function initialSpawn(){ state.invulnUntil = state.time + 1200; spawnWave(6); }
+  let booted = false;
+  function boot(){ if (booted) return; booted = true; initialSpawn(); }
+  const obs = new MutationObserver(()=>{ if (!document.body.contains(startOverlay)){ boot(); } });
+  obs.observe(document.body, {childList:true, subtree:true});
+
+})();</script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('./service-worker.js').catch(console.error);
+    });
+  }
+</script>
+
+</body>
+</html>
